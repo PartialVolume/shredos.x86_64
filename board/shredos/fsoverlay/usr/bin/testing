@@ -1,0 +1,55 @@
+#!/bin/bash
+# Helper to create null_blk test devices for nwipe.
+
+if [[ -d /sys/module/null_blk ]]; then
+    echo "********************************************************************************"
+    echo "* null_blk is already loaded.                                                  *"
+    echo "*                                                                              *"
+    echo "* A reboot is necessary to change the configuration of the test devices.       *"
+    echo "********************************************************************************"
+    exit 1
+fi
+
+echo "********************************************************************************"
+echo "* null_blk test device setup                                                   *"
+echo "*                                                                              *"
+echo "* This creates virtual test drives (/dev/nullb*) for nwipe.                    *"
+echo "* The devices show up with the chosen size but DO NOT allocate any space.      *"
+echo "* Any data written to them will simply be discarded - so just for testing!     *"
+echo "********************************************************************************"
+
+echo ""
+
+while true; do
+    read -rp "How many devices [2]? " devices
+    devices=${devices:-2}
+    [[ $devices =~ ^[1-9][0-9]*$ ]] && break
+    echo "Please enter a whole number greater than 0."
+done
+
+while true; do
+    read -rp "How big should each device be (in GB) [250]? " size
+    size=${size:-250}
+    [[ $size =~ ^[1-9][0-9]*$ ]] && break
+    echo "Please enter a whole number greater than 0."
+done
+
+echo ""
+
+if ! modprobe null_blk nr_devices="$devices" gb="$size"; then
+    echo "********************************************************************************"
+    echo "* Loading null_blk failed. Check that the module is installed.                 *"
+    echo "********************************************************************************"
+    exit 1
+fi
+
+echo "********************************************************************************"
+printf '* %-76s *\n' "Created $devices test device(s) of $size GB each."
+echo "*                                                                              *"
+echo "* Press ALT+F1 to switch back to the main screen, then press CTRL+C.           *"
+echo "* Once nwipe has quit, press the SPACE BAR to restart it so it sees            *"
+echo "* the test devices. You can also see them in 'lsblk' to verify :-)             *"
+echo "*                                                                              *"
+echo "* NOTE: Only wipes can be tested. Verification will fail for the               *"
+echo "* /dev/nullb* because data written to the test devices is not stored.          *"
+echo "********************************************************************************"
