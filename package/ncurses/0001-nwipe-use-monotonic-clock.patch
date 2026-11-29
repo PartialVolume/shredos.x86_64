@@ -1,0 +1,24 @@
+Backported from ncurses snapshot 20261107:
+https://github.com/ThomasDickey/ncurses-snapshots/commit/7404b376832583182c52722dc09d86b8675db375
+("use CLOCK_MONOTONIC instead of CLOCK_REALTIME when it is available")
+
+Important for nwipe: otherwise a getch() timeout freezes for as long as the
+system clock is set back (e.g. by an NTP step). 40 mins back = 40 mins freeze.
+Remove this patch when updating ncurses to snapshot 20261107 or later.
+
+diff --git a/ncurses/curses.priv.h b/ncurses/curses.priv.h
+--- a/ncurses/curses.priv.h
++++ b/ncurses/curses.priv.h
+@@ -764,7 +764,11 @@ extern NCURSES_EXPORT(void) _nc_set_read_thread(bool);
+
+ #if HAVE_CLOCK_GETTIME
+ # define PRECISE_GETTIME 1
+-# define GetClockTime(t) clock_gettime(CLOCK_REALTIME, t)
++# ifdef CLOCK_MONOTONIC
++#  define GetClockTime(t) clock_gettime(CLOCK_MONOTONIC, t)
++# else
++#  define GetClockTime(t) clock_gettime(CLOCK_REALTIME, t)
++# endif
+ # define TimeType struct timespec
+ # define TimeScale 1000000000L		/* 1e9 */
+ # define sub_secs tv_nsec
