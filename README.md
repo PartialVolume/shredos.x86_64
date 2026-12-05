@@ -23,6 +23,13 @@
 >
 > These are the **only** official homes of ShredOS. Be cautious of unofficial third-party lookalike sites (such as `shredos.net`) that serve ads or unverified downloads—always obtain official images and SHA256 checksums directly from our GitHub Releases page.
 
+> [!IMPORTANT]
+> **License & No Warranty**
+> **Disclaimer:** ShredOS is a bootable aggregate distribution comprising thousands of third-party open-source programs (including Buildroot, the Linux > kernel, and nwipe). No single overarching license covers the entire compilation; each included component remains subject to its own individual license terms.
+>
+>**No Warranty:** ShredOS is distributed in the hope that it will be useful, but is provided "AS IS" with NO WARRANTY OF ANY KIND, express or implied, including but not limited to the implied warranties of merchantability, fitness for a particular purpose, and non-infringement, to the fullest extent permitted by applicable law. By using ShredOS, you do so strictly at your own risk. Neither the ShredOS project nor its contributors shall be held liable for accidental data loss or damages arising from its use. See [License & No Warranty](https://github.com/PartialVolume/shredos.x86_64/blob/master/shredos_license_no_warranty_page.md)
+
+
 > [!WARNING]
 > ShredOS is built to irreversibly erase data. Double-check every selected drive before starting a wipe, especially on systems with multiple internal, external, or USB-attached disks.
 
