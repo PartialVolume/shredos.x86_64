@@ -372,6 +372,10 @@ fi
 #
 country_code=""
 nwipe_options_string=""
+nwipe_options_flag=0
+hotplug_options_string=""
+hotplug_options_flag=0
+use_hotplug=0
 lftp_command_line=""
 http_post_url=""
 autopoweroff=0
@@ -387,7 +391,36 @@ then
 	fi
 fi
 
-# read the kernel command line for nwipe options
+# Check the kernel command line for NwipeHotplug=enable
+#
+nwipe_hotplug_status=$(kernel_cmdline_extractor NwipeHotplug)
+if [ $? == 0 ]
+then
+	if [[ "$nwipe_hotplug_status" == "enable" ]]
+	then
+		use_hotplug=1
+		printf "[`date "$date_format"`] NwipeHotplug=enable found on kernel command line. Launching hotplug mode.\n" 2>&1 | tee -a transfer.log
+	else
+		use_hotplug=0
+		printf "[`date "$date_format"`] NwipeHotplug=$nwipe_hotplug_status ignored (expected 'enable'). Defaulting to nwipe.\n" 2>&1 | tee -a transfer.log
+	fi
+fi
+
+# Read the kernel command line for hotplug_options (loaded regardless of initial mode
+# in case the user switches to hotplug from the post-exit menu).
+#
+hotplug_options_string=$(kernel_cmdline_extractor hotplug_options)
+if [ $? == 0 ]
+then
+	hotplug_options_flag=1
+	printf "[`date "$date_format"`] Found hotplug_options on kernel command line: $hotplug_options_string\n" 2>&1 | tee -a transfer.log
+else
+	hotplug_options_flag=0
+	hotplug_options_string=""
+fi
+
+# Read the kernel command line for nwipe_options (loaded regardless of initial mode
+# in case the user switches to nwipe from the post-exit menu).
 #
 nwipe_options_string=$(kernel_cmdline_extractor nwipe_options)
 if [ $? == 0 ]
@@ -408,7 +441,7 @@ then
 	*--autopoweroff*) autopoweroff=1 ;;
 	*               ) autopoweroff=0 ;;
 	esac
-	
+
 	if [ $autopoweroff == 1 ]
 	then
 		echo $nwipe_options_string > nwipe_options.txt
@@ -419,14 +452,6 @@ then
 
 	# Check whether user has specified a /dev/loop0 or /dev/loop1 etc
 	# device and if yes, create alternating 500K/1Mbyte loop devices.
-	# These are used for testing by devs. It is suggested a max of 20 devices be
-	# created but they must all be contiguous, i.e no gaps in the sequence
-	# As the loop will stop on the first non existant loop device.
-	# /dev/loop0, /dev/loop1, /dev/loop2, /dev/loop3 is good
-	# /dev/loop0, /dev/loop1, /dev/loop2, /dev/loop4 will create loops 0,1,2 only.
-	# The dev would specify these loop devices in the nwipe_options on
-	# the kernel command line in /boot/grub/grub.cfg and /EFI/BOOT/grub.cfg
-
 	toggle_size=0
 	loop_n=0
 	while true; do
@@ -455,25 +480,19 @@ then
 	done
 
 	# Has user specified shredos_autoreboot=enable on kernel command line?
-	# If yes, we need to makesure the --nowait option is applied as
-	# a command line option when we launch nwipe. However first
-	# we check the nwipe_options string to see if --nowait has already
-	# been applied. If no existing --nowait then we add it as a
-	# supplemental options.
-        autoreboot=$(kernel_cmdline_extractor shredos_autoreboot)
+	# Only apply --nowait injection when starting in nwipe mode.
+	autoreboot=$(kernel_cmdline_extractor shredos_autoreboot)
 	if [[ "$autoreboot" == "enable" ]]
 	then
-            case "$nwipe_options_string" in
+		case "$nwipe_options_string" in
 		*--nowait*)  ;;
 		*         ) launcher_options+="--nowait" ;;
-            esac
-        else
-            autoreboot=""
-        fi
-
-
+		esac
+	else
+		autoreboot=""
+	fi
 else
-	nwipe_options_flag=0	
+	nwipe_options_flag=0
 fi
 
 # Pause for a couple of seconds before launching nwipe so the messages can be read by the user.
@@ -533,9 +552,14 @@ do
 		fi
 	fi
 
-	if [ $scripts_ok == 0 ]
+if [ $scripts_ok == 0 ]
 	then
-		printf "[`date "$date_format"`] [ABORTED] One or more scripts failed to download. nwipe will not start.\n" 2>&1 | tee -a transfer.log
+		if [ $use_hotplug == 1 ]
+		then
+			printf "[`date "$date_format"`] [ABORTED] One or more scripts failed to download. hotplug will not start.\n" 2>&1 | tee -a transfer.log
+		else
+			printf "[`date "$date_format"`] [ABORTED] One or more scripts failed to download. nwipe will not start.\n" 2>&1 | tee -a transfer.log
+		fi
 	fi
 
 	if [ $scripts_ok == 1 ]
@@ -552,11 +576,21 @@ do
 			fi
 		fi
 
-		if [ $nwipe_options_flag == 0 ]
+		if [ $use_hotplug == 1 ]
 		then
-			/usr/bin/nwipe --logfile=$logfile $launcher_options $exclude_boot_disc_cmd
+			if [ $hotplug_options_flag == 0 ]
+			then
+				/usr/bin/hotplug
+			else
+				/usr/bin/hotplug $hotplug_options_string
+			fi
 		else
-			/usr/bin/nwipe --logfile=$logfile $launcher_options $nwipe_options_string $exclude_boot_disc_cmd
+			if [ $nwipe_options_flag == 0 ]
+			then
+				/usr/bin/nwipe --logfile=$logfile $launcher_options $exclude_boot_disc_cmd
+			else
+				/usr/bin/nwipe --logfile=$logfile $launcher_options $nwipe_options_string $exclude_boot_disc_cmd
+			fi
 		fi
 	fi
 
@@ -921,56 +955,68 @@ do
                 # drive. Note once PDF files/logs have been sent to USB or network server they are moved from '/' to '/sent/'
                 # hence why we only search '/' for pdfs.
                 #
-                grep -qi "Model" /*.pdf 2>/dev/null
+grep -qi "Model" /*.pdf 2>/dev/null
                 if [ $? == 0 ]
-		then
+                then
                     printf ">> WARNING << There are PDF's that have not been saved, plug in a USB drive\n"
                     printf "              and press the 'a' key to archive to USB.\n\n"
-                    printf "Paused, press r=reboot, s=shutdown, a=archive to USB, spacebar=restart nwipe.\n"
+                    printf "Paused, press r=reboot, s=shutdown, a=archive to USB, spacebar=start nwipe, h=start hotplug.\n"
                     Final_message_plus=1
                 else
                     printf "[GOOD] All PDFs and logs have been saved\n\n"
-                    printf "Paused.. press r to reboot, s to shutdown, spacebar to restart nwipe.\n"
+                    printf "Paused.. press r to reboot, s to shutdown, spacebar to start nwipe, h to start hotplug.\n"
                     Final_message_plus=0
                 fi
-		printf ">"
-		IFS= read -rsn1 input
-		printf "\n"
-		case $input in
-			R)
-			printf "Reboot\n"
-			shutdown -r now
-			# Waits while shutdown does it's stuff, without this sleep, the message above gets redisplayed.
-			sleep 10
-			;;
+                printf ">"
+                IFS= read -rsn1 input
+                printf "\n"
+                case $input in
+                        R)
+                        printf "Reboot\n"
+                        shutdown -r now
+                        # Waits while shutdown does it's stuff, without this sleep, the message above gets redisplayed.
+                        sleep 10
+                        ;;
 
-			S)
-			printf "Shutdown\n"
-			shutdown -h now
-			# Waits while shutdown does it's stuff, without this sleep, the message above gets redisplayed.
-			sleep 10
-			;;
+                        S)
+                        printf "Shutdown\n"
+                        shutdown -h now
+                        # Waits while shutdown does it's stuff, without this sleep, the message above gets redisplayed.
+                        sleep 10
+                        ;;
 
-			A)
-			if [ $Final_message_plus == 1 ]
-			then
+                        A)
+                        if [ $Final_message_plus == 1 ]
+                        then
                             # no need to tee the output of archive_log.sh, it's done in the script.
                             archive_log.sh write
                         fi
                         ;;
 
-			" ")
-			printf "Restart Nwipe\n"
-			exitloop="0"
-			;;
+                        " ")
+                        printf "Start Nwipe\n"
+                        use_hotplug=0
+                        exitloop="0"
+                        ;;
 
-			*)
-			printf "Unknown command?\n"
-			;;
-		esac
-	done
-	printf " >> Restarting Nwipe <<"
-	sleep 1
+                        H)
+                        printf "Start Hotplug\n"
+                        use_hotplug=1
+                        exitloop="0"
+                        ;;
+
+                        *)
+                        printf "Unknown command?\n"
+                        ;;
+                esac
+        done
+        if [ $use_hotplug == 1 ]
+        then
+                printf " >> Starting Hotplug <<"
+        else
+                printf " >> Starting Nwipe <<"
+        fi
+        sleep 1
 done
 # end of never ending while loop
 
