@@ -2297,6 +2297,7 @@ endif
 	source "package/musl-fts/Config.in"
 	source "package/neon-2-sse/Config.in"
 	source "package/nwipe/Config.in"
+	source "package/nwipe_hotplug/Config.in"
 	source "package/openblas/Config.in"
 	source "package/orc/Config.in"
 	source "package/p11-kit/Config.in"

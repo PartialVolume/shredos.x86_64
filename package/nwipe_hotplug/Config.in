@@ -1,0 +1,29 @@
+config BR2_PACKAGE_NWIPE_HOTPLUG
+	bool "nwipe_hotplug"
+	select BR2_PACKAGE_NCURSES
+	select BR2_PACKAGE_NWIPE
+	help
+	  ShredOS Parallel Nwipe Manager with Hot-Plug Auto-Wipe.
+	  Uses ncurses and Linux NETLINK_KOBJECT_UEVENT sockets for
+	  zero-dependency hot-plug disk erasure management.
+
+	  https://github.com/PartialVolume/hotplug
+
+config BR2_PACKAGE_NWIPE_HOTPLUG_SITE
+	string "nwipe_hotplug Git repository URL"
+	depends on BR2_PACKAGE_NWIPE_HOTPLUG
+	default "https://github.com/PartialVolume/hotplug"
+	help
+	  Git repository used to fetch the nwipe_hotplug sources.
+	  This can be changed to point to a custom fork, e.g.:
+	    - https://github.com/youruser/hotplug
+	    - git@github.com:youruser/hotplug.git
+
+config BR2_PACKAGE_NWIPE_HOTPLUG_GIT_REVISION
+	string "Git revision (full commit SHA-1 or tag e.g. v1.1)"
+	depends on BR2_PACKAGE_NWIPE_HOTPLUG
+	default "v1.1"
+	help
+	  This string is passed as the Git ref to check out. Examples:
+	    - 051e1aa0c9572b26301a33d40689adb544927d11 (full commit SHA-1)
+	    - v1.1 (tag)
